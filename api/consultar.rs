@@ -1,7 +1,7 @@
 use reqwest::header::HeaderMap;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::collections::HashSet;
-use vercel_runtime::{Error, Request, run, service_fn};
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
 const BASE_CNAE_JSON: &str = include_str!("../data/cnae_servicos.json");
 
@@ -10,8 +10,19 @@ async fn main() -> Result<(), Error> {
     run(service_fn(handler)).await
 }
 
-async fn handler(req: Request) -> Result<Value, Error> {
-    // 1. Receber e normalizar o CNPJ
+async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
+    // 1. CORS: responder às requisições preflight
+    if req.method() == "OPTIONS" {
+        return Ok(Response::builder()
+            .status(204)
+            .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            .header("Access-Control-Allow-Headers", "Content-Type, Accept")
+            .header("Access-Control-Max-Age", "86400")
+            .body(ResponseBody::from(String::new()))?);
+    }
+
+    // 2. Receber e normalizar o CNPJ
     let uri = req.uri().to_string();
 
     let cnpj = uri
@@ -27,24 +38,30 @@ async fn handler(req: Request) -> Result<Value, Error> {
         .to_uppercase();
 
     if cnpj.len() != 14 {
-        return Ok(json!({
-            "status": "error",
-            "message": "Informe um CNPJ com 14 caracteres."
-        }));
+        return json_response(
+            json!({
+                "status": "error",
+                "message": "Informe um CNPJ com 14 caracteres."
+            }),
+            400,
+        );
     }
 
-    // 2. Obter token
+    // 3. Obter token da API
     let token = match std::env::var("CNPJ_API_TOKEN") {
         Ok(value) => value,
         Err(_) => {
-            return Ok(json!({
-                "status": "error",
-                "message": "Token da API CNPJ não configurado."
-            }));
+            return json_response(
+                json!({
+                    "status": "error",
+                    "message": "Token da API CNPJ não configurado."
+                }),
+                500,
+            );
         }
     };
 
-    // 3. Consultar CNPJ-API
+    // 4. Preparar cabeçalhos
     let mut headers = HeaderMap::new();
 
     headers.insert(
@@ -57,6 +74,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
         })?,
     );
 
+    // 5. Consultar API externa
     let response = reqwest::Client::new()
         .get(format!("https://api.cnpj-api.com/v1/cnpj/{cnpj}"))
         .headers(headers)
@@ -67,14 +85,17 @@ async fn handler(req: Request) -> Result<Value, Error> {
     let dados_cnpj: Value = response.json().await?;
 
     if !status.is_success() {
-        return Ok(json!({
-            "status": "error",
-            "message": "Não foi possível consultar o CNPJ.",
-            "detalhes": dados_cnpj
-        }));
+        return json_response(
+            json!({
+                "status": "error",
+                "message": "Não foi possível consultar o CNPJ.",
+                "detalhes": dados_cnpj
+            }),
+            status.as_u16(),
+        );
     }
 
-    // 4. Ler a base CNAE x Item da Lista de Serviços
+    // 6. Ler a base CNAE x Item da Lista de Serviços
     let base_cnae: Value = serde_json::from_str(BASE_CNAE_JSON)?;
 
     let itens_lista = base_cnae
@@ -82,10 +103,10 @@ async fn handler(req: Request) -> Result<Value, Error> {
         .and_then(Value::as_array)
         .ok_or("Campo itens_lista_servico não encontrado no JSON")?;
 
-    // 5. Extrair CNAEs da empresa
+    // 7. Extrair CNAEs da empresa
     let cnaes_empresa = extrair_cnaes(&dados_cnpj);
 
-    // 6. Cruzar CNAEs com os itens da Lista de Serviços
+    // 8. Cruzar CNAEs com os itens da Lista de Serviços
     let mut itens_encontrados = Vec::new();
     let mut cnaes_encontrados = HashSet::new();
 
@@ -125,29 +146,42 @@ async fn handler(req: Request) -> Result<Value, Error> {
         }
     }
 
-    // 7. Identificar CNAEs sem correspondência
+    // 9. Identificar CNAEs sem correspondência
     let cnaes_sem_correspondencia: Vec<String> = cnaes_empresa
         .iter()
         .filter(|cnae| !cnaes_encontrados.contains(*cnae))
         .cloned()
         .collect();
 
-    // 8. Retornar resultado
-    Ok(json!({
-        "status": "success",
-        "empresa": dados_cnpj,
-        "cnaes_consultados": cnaes_empresa,
-        "total_itens_encontrados": itens_encontrados.len(),
-        "itens_lista_servico": itens_encontrados,
-        "cnaes_sem_correspondencia": cnaes_sem_correspondencia
-    }))
+    // 10. Retornar resultado
+    json_response(
+        json!({
+            "status": "success",
+            "empresa": dados_cnpj,
+            "cnaes_consultados": cnaes_empresa,
+            "total_itens_encontrados": itens_encontrados.len(),
+            "itens_lista_servico": itens_encontrados,
+            "cnaes_sem_correspondencia": cnaes_sem_correspondencia
+        }),
+        200,
+    )
 }
 
-// Extrai CNAEs principal e secundários de diferentes formatos de resposta.
+// Retorna JSON com cabeçalhos CORS
+fn json_response(data: Value, status: u16) -> Result<Response<ResponseBody>, Error> {
+    Ok(Response::builder()
+        .status(status)
+        .header("Content-Type", "application/json; charset=utf-8")
+        .header("Access-Control-Allow-Origin", "*")
+        .header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        .header("Access-Control-Allow-Headers", "Content-Type, Accept")
+        .body(ResponseBody::from(data.to_string()))?)
+}
+
+// Extrai CNAEs principal e secundários de diferentes formatos
 fn extrair_cnaes(dados: &Value) -> HashSet<String> {
     let mut cnaes = HashSet::new();
 
-    // CNAE principal
     let principal = dados
         .get("atividade_principal")
         .or_else(|| dados.get("cnae_principal"))
@@ -159,7 +193,6 @@ fn extrair_cnaes(dados: &Value) -> HashSet<String> {
         }
     }
 
-    // CNAEs secundários
     let secundarios = dados
         .get("atividades_secundarias")
         .or_else(|| dados.get("cnaes_secundarios"))
@@ -178,7 +211,6 @@ fn extrair_cnaes(dados: &Value) -> HashSet<String> {
     cnaes
 }
 
-// Extrai o código CNAE de um objeto ou valor.
 fn extrair_codigo(atividade: &Value) -> Option<String> {
     let codigo = if atividade.is_object() {
         atividade
@@ -196,7 +228,6 @@ fn extrair_codigo(atividade: &Value) -> Option<String> {
         .filter(|codigo| !codigo.is_empty())
 }
 
-// Converte números ou strings para String.
 fn valor_para_string(valor: &Value) -> Option<String> {
     if let Some(texto) = valor.as_str() {
         return Some(texto.to_string());
@@ -209,7 +240,8 @@ fn valor_para_string(valor: &Value) -> Option<String> {
     None
 }
 
-// Remove pontuação do CNAE.
 fn normalizar_cnae(cnae: String) -> String {
-    cnae.chars().filter(|c| c.is_ascii_digit()).collect()
+    cnae.chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect()
 }

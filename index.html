@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffffff" />
+
+    <title>CNAE-ISS API | W3 Software</title>
+    <meta
+      name="description"
+      content="API pública para consulta de CNPJ, CNAEs e correspondência com a Lista de Serviços de ISS."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@300;400;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --canvas: #ffffff;
+        --surface-1: #f4f4f4;
+        --surface-2: #e0e0e0;
+        --hairline: #e0e0e0;
+        --hairline-strong: #161616;
+        --ink: #161616;
+        --ink-muted: #525252;
+        --ink-subtle: #8c8c8c;
+        --primary: #0f62fe;
+        --blue-hover: #0050e6;
+        --blue-60: #0043ce;
+        --blue-80: #002d9c;
+        --success: #24a148;
+        --error: #da1e28;
+        --inverse-canvas: #161616;
+        --inverse-surface-1: #262626;
+        --inverse-ink: #ffffff;
+        --inverse-ink-muted: #c6c6c6;
+        --font: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        border-radius: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 1.5;
+        letter-spacing: 0.16px;
+        color: var(--ink);
+        background: var(--canvas);
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--primary);
+        text-decoration: none;
+      }
+      a:hover {
+        color: var(--blue-60);
+        text-decoration: underline;
+      }
+      button,
+      input {
+        font: inherit;
+        letter-spacing: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: -2px;
+      }
+
+      .container {
+        width: min(1312px, calc(100% - 64px));
+        margin: 0 auto;
+      }
+      section[id],
+      .results {
+        scroll-margin-top: 64px;
+      }
+
+      h1,
+      h2 {
+        font-weight: 300;
+      }
+      h1 {
+        font-size: 76px;
+        line-height: 1.17;
+        letter-spacing: -0.5px;
+      }
+      h2 {
+        font-size: 42px;
+        line-height: 1.2;
+        letter-spacing: 0;
+      }
+      h3 {
+        font-size: 24px;
+        font-weight: 400;
+        line-height: 1.33;
+        letter-spacing: 0;
+      }
+      .eyebrow {
+        font-size: 14px;
+        line-height: 1.29;
+        color: var(--ink-muted);
+        margin-bottom: 16px;
+      }
+
+      /* Barra utilitária e navegação */
+      .utility {
+        background: var(--surface-1);
+        color: var(--ink-muted);
+        font-size: 12px;
+        letter-spacing: 0.32px;
+      }
+      .utility .container {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .status-online {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .status-online::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        background: var(--success);
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: var(--canvas);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .navbar {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 14px;
+      }
+      .brand strong {
+        font-weight: 600;
+      }
+      nav {
+        display: flex;
+        height: 100%;
+      }
+      nav a {
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        font-size: 14px;
+        color: var(--ink-muted);
+      }
+      nav a:hover {
+        background: var(--surface-1);
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .menu-button {
+        display: none;
+        height: 48px;
+        padding: 0 16px;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font-size: 14px;
+      }
+
+      /* Botões */
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+        min-height: 48px;
+        padding: 12px 16px;
+        border: 1px solid var(--primary);
+        background: var(--primary);
+        color: #fff;
+        font-size: 14px;
+        line-height: 1.29;
+        white-space: nowrap;
+      }
+      .button:hover {
+        background: var(--blue-hover);
+        border-color: var(--blue-hover);
+        color: #fff;
+        text-decoration: none;
+      }
+      .button:active {
+        background: var(--blue-80);
+        border-color: var(--blue-80);
+      }
+      .button:disabled {
+        background: var(--surface-2);
+        border-color: var(--surface-2);
+        color: var(--ink-subtle);
+        cursor: wait;
+      }
+      .button.tertiary {
+        background: var(--canvas);
+        color: var(--primary);
+      }
+      .button.tertiary:hover {
+        background: var(--primary);
+        color: #fff;
+      }
+
+      /* Hero */
+      .hero {
+        background: linear-gradient(105deg, #ffffff 45%, #edf5ff 100%);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 48px;
+        align-items: center;
+        padding: 96px 0;
+      }
+      .hero-subtitle {
+        font-size: 20px;
+        line-height: 1.4;
+        letter-spacing: 0;
+        margin-top: 24px;
+        max-width: 560px;
+      }
+      .hero-description {
+        color: var(--ink-muted);
+        margin-top: 16px;
+        max-width: 560px;
+      }
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 32px;
+      }
+
+      .response-card {
+        background: var(--canvas);
+        border: 1px solid var(--hairline);
+        font-size: 14px;
+        line-height: 1.29;
+      }
+      .response-head,
+      .response-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .response-head {
+        font-weight: 600;
+      }
+      .response-req {
+        background: var(--surface-1);
+        padding: 16px 24px;
+        font-family: var(--mono);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .response-row code {
+        font-family: var(--mono);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .response-row span {
+        color: var(--ink-muted);
+        text-align: right;
+      }
+      .response-row:last-child {
+        border-bottom: 0;
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .features li {
+        list-style: none;
+        padding: 24px;
+        font-size: 14px;
+      }
+      .features li + li {
+        border-left: 1px solid var(--hairline);
+      }
+      .features strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .features span {
+        color: var(--ink-muted);
+      }
+
+      /* Seções */
+      .section {
+        padding: 96px 0;
+      }
+      .section.band {
+        background: var(--surface-1);
+      }
+      .section-head {
+        margin-bottom: 48px;
+        max-width: 640px;
+      }
+      .section-description {
+        color: var(--ink-muted);
+        margin-top: 16px;
+      }
+
+      /* Formulário */
+      .search-form {
+        display: flex;
+        align-items: flex-end;
+        max-width: 720px;
+      }
+      .field {
+        flex: 1;
+        min-width: 0;
+      }
+      .field label {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.32px;
+        color: var(--ink-muted);
+        margin-bottom: 8px;
+      }
+      .search-form input {
+        width: 100%;
+        height: 48px;
+        padding: 11px 16px;
+        border: 0;
+        border-bottom: 1px solid var(--ink-subtle);
+        background: var(--canvas);
+        color: var(--ink);
+        font-size: 16px;
+        outline: none;
+      }
+      .search-form input:focus {
+        box-shadow: inset 0 -2px 0 var(--primary);
+        border-bottom-color: var(--primary);
+      }
+      .search-form input[aria-invalid="true"] {
+        box-shadow: inset 0 -2px 0 var(--error);
+        border-bottom-color: var(--error);
+      }
+      .search-form input::placeholder {
+        color: var(--ink-subtle);
+      }
+      .error-message {
+        display: none;
+        margin-top: 8px;
+        color: var(--error);
+        font-size: 12px;
+        letter-spacing: 0.32px;
+      }
+
+      /* Resultados */
+      .results {
+        margin-top: 48px;
+        background: var(--canvas);
+        border: 1px solid var(--hairline);
+      }
+      .results[hidden] {
+        display: none;
+      }
+      .results-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .company-panel {
+        padding: 32px;
+        border-right: 1px solid var(--hairline);
+      }
+      .success-header {
+        border-left: 3px solid var(--success);
+        padding-left: 16px;
+        margin-bottom: 32px;
+      }
+      .success-header p {
+        color: var(--ink-muted);
+        font-size: 14px;
+      }
+      .info-item {
+        padding: 16px 0;
+        border-top: 1px solid var(--hairline);
+      }
+      .info-label {
+        font-size: 12px;
+        letter-spacing: 0.32px;
+        color: var(--ink-muted);
+        margin-bottom: 4px;
+      }
+      .info-value {
+        overflow-wrap: anywhere;
+      }
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        font-size: 12px;
+        background: #defbe6;
+        color: #0e6027;
+      }
+      .tag.warn {
+        background: #fff1f1;
+        color: #a2191f;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--hairline-strong);
+      }
+      .metric {
+        padding: 16px 16px 0 0;
+      }
+      .metric + .metric {
+        padding-left: 16px;
+        border-left: 1px solid var(--hairline);
+      }
+      .metric-label {
+        font-size: 12px;
+        letter-spacing: 0.32px;
+        color: var(--ink-muted);
+        min-height: 32px;
+        line-height: 1.33;
+      }
+      .metric-value {
+        font-size: 42px;
+        font-weight: 300;
+        line-height: 1.2;
+      }
+
+      .json-panel {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--surface-1);
+      }
+      .json-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--hairline);
+        padding-left: 24px;
+      }
+      .json-header h3 {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .copy-button {
+        min-height: 48px;
+        padding: 12px 16px;
+        border: 0;
+        background: none;
+        color: var(--primary);
+        font-size: 14px;
+      }
+      .copy-button:hover {
+        background: var(--surface-2);
+      }
+      .json-output {
+        flex: 1;
+        max-height: 640px;
+        overflow: auto;
+        padding: 24px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.7;
+        letter-spacing: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .json-output .k {
+        color: var(--blue-60);
+      }
+      .json-output .s {
+        color: #0e6027;
+      }
+      .json-output .n {
+        color: var(--blue-80);
+      }
+      .json-output .b {
+        color: #a2191f;
+      }
+
+      /* Documentação */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        padding: 24px;
+        border: 1px solid var(--hairline);
+        background: var(--canvas);
+      }
+      .card p {
+        color: var(--ink-muted);
+        font-size: 14px;
+        line-height: 1.29;
+        margin: 16px 0 24px;
+      }
+      .card > a {
+        margin-top: auto;
+        font-size: 14px;
+      }
+      .endpoint {
+        width: 100%;
+        background: var(--surface-1);
+        padding: 16px;
+        font-family: var(--mono);
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+
+      /* Sobre */
+      .about {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 48px;
+      }
+      .about ul {
+        list-style: none;
+        background: var(--canvas);
+        border: 1px solid var(--hairline);
+        align-self: start;
+      }
+      .about li {
+        padding: 16px 24px;
+        font-size: 14px;
+      }
+      .about li + li {
+        border-top: 1px solid var(--hairline);
+      }
+
+      /* Faixa de chamada */
+      .cta {
+        background: var(--primary);
+        color: #fff;
+      }
+      .cta .container {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 48px 0;
+      }
+      .cta p {
+        font-size: 32px;
+        line-height: 1.25;
+        letter-spacing: 0;
+      }
+      .cta .button {
+        background: #fff;
+        border-color: #fff;
+        color: var(--primary);
+      }
+      .cta .button:hover {
+        background: var(--surface-1);
+      }
+      .cta .button:focus-visible {
+        outline-color: #fff;
+        outline-offset: 2px;
+      }
+
+      /* Rodapé */
+      footer {
+        background: var(--inverse-canvas);
+        color: var(--inverse-ink-muted);
+        font-size: 14px;
+      }
+      footer .container {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 32px;
+        padding: 64px 0;
+      }
+      footer strong {
+        display: block;
+        color: var(--inverse-ink);
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      footer ul {
+        list-style: none;
+      }
+      footer a {
+        display: inline-block;
+        padding: 4px 0;
+        color: var(--inverse-ink-muted);
+      }
+      footer a:hover {
+        color: var(--inverse-ink);
+      }
+
+      @media (max-width: 1056px) {
+        h1 {
+          font-size: 60px;
+          letter-spacing: -0.4px;
+        }
+        .hero-grid,
+        .results-grid,
+        .about {
+          grid-template-columns: 1fr;
+        }
+        .company-panel {
+          border-right: 0;
+          border-bottom: 1px solid var(--hairline);
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 671px) {
+        .container {
+          width: calc(100% - 32px);
+        }
+        .utility {
+          display: none;
+        }
+        .menu-button {
+          display: block;
+        }
+        nav {
+          display: none;
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 48px;
+          height: auto;
+          flex-direction: column;
+          background: var(--canvas);
+          border-bottom: 1px solid var(--hairline);
+        }
+        nav.open {
+          display: flex;
+        }
+        nav a {
+          min-height: 48px;
+        }
+        h1 {
+          font-size: 42px;
+          line-height: 1.2;
+          letter-spacing: 0;
+        }
+        h2 {
+          font-size: 32px;
+        }
+        .hero-grid,
+        .section {
+          padding: 48px 0;
+        }
+        .features,
+        .cards {
+          grid-template-columns: 1fr;
+        }
+        .features li {
+          padding: 16px 0;
+        }
+        .features li + li {
+          border-left: 0;
+          border-top: 1px solid var(--hairline);
+        }
+        .search-form {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 16px;
+        }
+        .company-panel {
+          padding: 24px 16px;
+        }
+        .cta p {
+          font-size: 24px;
+        }
+        footer .container {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="utility">
+      <div class="container">
+        <span>W3 Software</span>
+        <span class="status-online">API Online</span>
+      </div>
+    </div>
+
+    <header>
+      <div class="container navbar">
+        <div class="brand"><strong>CNAE-ISS API</strong> por W3 Software</div>
+        <button
+          class="menu-button"
+          id="menuButton"
+          type="button"
+          aria-expanded="false"
+          aria-controls="menu"
+        >
+          Menu
+        </button>
+        <nav id="menu" aria-label="Principal">
+          <a href="#testar">Testar</a>
+          <a href="#documentacao">Documentação</a>
+          <a href="#exemplos">Exemplos</a>
+          <a href="#sobre">Sobre</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <p class="eyebrow">API pública e gratuita</p>
+            <h1>CNAE + ISS API</h1>
+            <p class="hero-subtitle">
+              Consulta inteligente de CNPJ com cruzamento de CNAEs e Lista de
+              Serviços de ISS.
+            </p>
+            <p class="hero-description">
+              Obtenha informações completas da empresa e verifique a
+              correspondência com os códigos CNAE e os itens da lista de
+              serviços do ISS, de forma rápida, precisa e confiável.
+            </p>
+            <div class="hero-actions">
+              <a class="button" href="#testar"
+                >Testar a API <span aria-hidden="true">→</span></a
+              >
+              <a class="button tertiary" href="#documentacao"
+                >Documentação <span aria-hidden="true">→</span></a
+              >
+            </div>
+          </div>
+
+          <div class="response-card">
+            <div class="response-head">
+              <span>Resposta</span><span>200 · JSON</span>
+            </div>
+            <div class="response-req">GET /api/consultar?cnpj={14 dígitos}</div>
+            <div class="response-row">
+              <code>empresa</code><span>Razão social e situação</span>
+            </div>
+            <div class="response-row">
+              <code>cnaes_consultados</code><span>Lista</span>
+            </div>
+            <div class="response-row">
+              <code>cnaes_sem_correspondencia</code><span>Lista</span>
+            </div>
+            <div class="response-row">
+              <code>itens_lista_servico</code><span>ISS</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="container">
+        <ul class="features">
+          <li>
+            <strong>Resposta rápida</strong
+            ><span>Uma requisição GET por CNPJ.</span>
+          </li>
+          <li>
+            <strong>Dados confiáveis</strong
+            ><span>CNAEs e Lista de Serviços de ISS.</span>
+          </li>
+          <li>
+            <strong>Fácil de integrar</strong><span>Retorno em JSON.</span>
+          </li>
+        </ul>
+      </div>
+
+      <section class="section band" id="testar">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Testar a API</p>
+            <h2>Digite um CNPJ</h2>
+            <p class="section-description">
+              Digite um CNPJ para consultar as informações.
+            </p>
+          </div>
+
+          <form class="search-form" id="cnpjForm" novalidate>
+            <div class="field">
+              <label for="cnpjInput">CNPJ</label>
+              <input
+                type="text"
+                id="cnpjInput"
+                placeholder="Ex: 14.380.200/0001-21"
+                maxlength="18"
+                autocomplete="off"
+                inputmode="numeric"
+                aria-describedby="errorMessage"
+                required
+              />
+            </div>
+            <button class="button" id="consultButton" type="submit">
+              Consultar <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <div class="error-message" id="errorMessage" role="alert"></div>
+
+          <div class="results" id="results" hidden aria-live="polite">
+            <div class="results-grid">
+              <div class="company-panel">
+                <div class="success-header">
+                  <h3>Consulta realizada com sucesso</h3>
+                  <p>Confira os principais dados abaixo.</p>
+                </div>
+
+                <div class="info-item">
+                  <div class="info-label">Razão social</div>
+                  <div class="info-value" id="razaoSocial">—</div>
+                </div>
+                <div class="info-item">
+                  <div class="info-label">CNPJ</div>
+                  <div class="info-value" id="cnpjResult">—</div>
+                </div>
+                <div class="info-item">
+                  <div class="info-label">Situação</div>
+                  <div class="info-value">
+                    <span class="tag" id="situacao">—</span>
+                  </div>
+                </div>
+                <div class="info-item">
+                  <div class="info-label">Atividade principal</div>
+                  <div class="info-value" id="atividadePrincipal">—</div>
+                </div>
+
+                <div class="metrics">
+                  <div class="metric">
+                    <div class="metric-label">CNAEs consultados</div>
+                    <div class="metric-value" id="totalCnaes">0</div>
+                  </div>
+                  <div class="metric">
+                    <div class="metric-label">Sem correspondência</div>
+                    <div class="metric-value" id="totalSemCorrespondencia">
+                      0
+                    </div>
+                  </div>
+                  <div class="metric">
+                    <div class="metric-label">Itens da Lista ISS</div>
+                    <div class="metric-value" id="totalItens">0</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="json-panel">
+                <div class="json-header">
+                  <h3>Resposta JSON</h3>
+                  <button class="copy-button" id="copyJson" type="button">
+                    Copiar JSON
+                  </button>
+                </div>
+                <pre class="json-output" id="jsonOutput" tabindex="0"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="documentacao">
+        <style>
+          .doc {
+            max-width: 920px;
+          }
+          .doc [id] {
+            scroll-margin-top: 64px;
+          }
+          .doc h3 {
+            margin: 48px 0 16px;
+          }
+          .doc h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin: 24px 0 8px;
+          }
+          .doc p,
+          .doc li {
+            color: var(--ink-muted);
+          }
+          .doc p + p {
+            margin-top: 8px;
+          }
+          .doc ul {
+            padding-left: 20px;
+          }
+          .doc code {
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--ink);
+            overflow-wrap: anywhere;
+          }
+          .doc .code {
+            position: relative;
+            background: var(--surface-1);
+            border: 1px solid var(--hairline);
+            margin-top: 8px;
+          }
+          .doc pre {
+            padding: 48px 16px 16px;
+            overflow-x: auto;
+          }
+          .doc pre code {
+            font-size: 12px;
+            line-height: 1.7;
+            letter-spacing: 0;
+            overflow-wrap: normal;
+          }
+          .doc .code button {
+            position: absolute;
+            top: 0;
+            right: 0;
+            border: 0;
+            background: none;
+            color: var(--primary);
+            font-size: 12px;
+            padding: 12px 16px;
+          }
+          .doc .table {
+            overflow-x: auto;
+            margin-top: 8px;
+          }
+          .doc table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+          }
+          .doc th,
+          .doc td {
+            text-align: left;
+            vertical-align: top;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--hairline);
+          }
+          .doc th {
+            background: var(--surface-1);
+            font-weight: 600;
+          }
+        </style>
+
+        <div class="container">
+          <div class="doc">
+            <div class="section-head">
+              <h2>Documentação</h2>
+              <p class="section-description">
+                Envie um CNPJ e receba os dados da empresa, os CNAEs dela e os
+                itens correspondentes da Lista de Serviços de ISS.
+              </p>
+            </div>
+
+            <h4>Endpoint</h4>
+            <div class="code">
+              <pre><code>GET https://cnae-iss-api.vercel.app/api/consultar?cnpj={cnpj}</code></pre>
+            </div>
+
+            <h4>Parâmetro</h4>
+            <div class="table">
+              <table>
+                <tr>
+                  <th>Nome</th>
+                  <th>Obrigatório</th>
+                  <th>Descrição</th>
+                </tr>
+                <tr>
+                  <td><code>cnpj</code></td>
+                  <td>Sim</td>
+                  <td>
+                    14 caracteres (letras e números). Envie sem pontuação, por
+                    exemplo <code>14380200000121</code>.
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <p>
+              Não é preciso enviar chave de acesso. A API aceita chamadas de
+              qualquer origem (CORS liberado).
+            </p>
+
+            <h3 id="exemplos">Exemplos de requisição</h3>
+
+            <h4>cURL (no PowerShell, use curl.exe)</h4>
+            <div class="code">
+              <pre><code>curl "https://cnae-iss-api.vercel.app/api/consultar?cnpj=14380200000121"</code></pre>
+            </div>
+
+            <h4>JavaScript</h4>
+            <div class="code">
+              <pre><code>const cnpj = "14.380.200/0001-21".replace(/[^0-9A-Za-z]/g, "");
+
+const resposta = await fetch(
+  `https://cnae-iss-api.vercel.app/api/consultar?cnpj=${cnpj}`
+);
+const dados = await resposta.json();
+
+if (!resposta.ok) {
+  throw new Error(dados.message);
+}
+
+for (const item of dados.itens_lista_servico) {
+  console.log(item.item, item.descricao, item.aliquota_iss);
+}</code></pre>
+            </div>
+
+            <h4>Python</h4>
+            <div class="code">
+              <pre><code>import requests
+
+resposta = requests.get(
+    "https://cnae-iss-api.vercel.app/api/consultar",
+    params={"cnpj": "14380200000121"},
+    timeout=30,
+)
+resposta.raise_for_status()
+
+for item in resposta.json()["itens_lista_servico"]:
+    print(item["item"], item["descricao"], item["aliquota_iss"])</code></pre>
+            </div>
+
+            <h3>Resposta de sucesso (200)</h3>
+            <p>
+              Exemplo ilustrativo e resumido: a empresa é fictícia e o objeto
+              <code>empresa</code> real traz mais campos.
+            </p>
+            <div class="code">
+              <pre><code>{
+  "status": "success",
+  "empresa": {
+    "cnpj": "00000000000000",
+    "razao_social": "EMPRESA EXEMPLO LTDA",
+    "situacao": { "descricao": "Ativa" }
+  },
+  "cnaes_consultados": ["0161099", "6462000"],
+  "total_itens_encontrados": 1,
+  "itens_lista_servico": [
+    {
+      "item": "00.00",
+      "descricao": "Locação de bens móveis.",
+      "aliquota_iss": 0,
+      "marcacoes_x_no_pdf": 0,
+      "cnaes_correspondentes": [
+        {
+          "cnae": "0161099",
+          "cnae_formatado": "01.61-0-99",
+          "atividade": "Atividades de apoio à agricultura não especificadas anteriormente"
+        }
+      ]
+    }
+  ],
+  "cnaes_sem_correspondencia": ["6462000"]
+}</code></pre>
+            </div>
+            <p>
+              <a
+                href="https://cnae-iss-api.vercel.app/api/consultar?cnpj=14380200000121"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Ver uma resposta real →</a
+              >
+            </p>
+
+            <h3>Campos da resposta</h3>
+            <div class="table">
+              <table>
+                <tr>
+                  <th>Campo</th>
+                  <th>Tipo</th>
+                  <th>Descrição</th>
+                </tr>
+                <tr>
+                  <td><code>status</code></td>
+                  <td>texto</td>
+                  <td><code>success</code> ou <code>error</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>empresa</code></td>
+                  <td>objeto</td>
+                  <td>
+                    Dados cadastrais, repassados como vêm da base de CNPJ
+                    consultada.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cnaes_consultados</code></td>
+                  <td>lista</td>
+                  <td>
+                    CNAE principal e secundários, só com dígitos, sem repetição.
+                    A ordem pode variar.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>total_itens_encontrados</code></td>
+                  <td>número</td>
+                  <td>
+                    Quantidade de itens em <code>itens_lista_servico</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>itens_lista_servico</code></td>
+                  <td>lista</td>
+                  <td>
+                    Itens da Lista de Serviços ligados aos CNAEs da empresa. Um
+                    CNAE pode aparecer em mais de um item.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cnaes_sem_correspondencia</code></td>
+                  <td>lista</td>
+                  <td>CNAEs que não foram encontrados em nenhum item.</td>
+                </tr>
+              </table>
+            </div>
+
+            <h4>Cada item de itens_lista_servico</h4>
+            <div class="table">
+              <table>
+                <tr>
+                  <th>Campo</th>
+                  <th>Descrição</th>
+                </tr>
+                <tr>
+                  <td><code>item</code></td>
+                  <td>Código do item, como <code>21.01</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>descricao</code></td>
+                  <td>
+                    Descrição do serviço. Algumas podem estar incompletas na
+                    tabela de origem.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>aliquota_iss</code></td>
+                  <td>
+                    Alíquota em percentual. <code>0</code> indica não incidência
+                    ou locação de bens móveis.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>marcacoes_x_no_pdf</code></td>
+                  <td>
+                    Quantidade de marcações "X" na linha da tabela de origem.
+                    Não define sozinha o local de recolhimento nem a retenção.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cnaes_correspondentes</code></td>
+                  <td>
+                    CNAEs da empresa ligados ao item: <code>cnae</code>,
+                    <code>cnae_formatado</code> e <code>atividade</code>.
+                  </td>
+                </tr>
+              </table>
+            </div>
+
+            <h3>Erros</h3>
+            <div class="table">
+              <table>
+                <tr>
+                  <th>Código</th>
+                  <th>Quando acontece</th>
+                </tr>
+                <tr>
+                  <td><code>400</code></td>
+                  <td>O CNPJ não tem 14 caracteres.</td>
+                </tr>
+                <tr>
+                  <td><code>500</code></td>
+                  <td>
+                    Token do serviço não configurado ou falha interna. Em falhas
+                    internas a resposta pode não ser JSON.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Outros</td>
+                  <td>
+                    O serviço de CNPJ recusou a consulta. O código dele é
+                    repassado, com os dados em <code>detalhes</code>.
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <div class="code">
+              <pre><code>{
+  "status": "error",
+  "message": "Informe um CNPJ com 14 caracteres."
+}</code></pre>
+            </div>
+
+            <h3>Aviso</h3>
+            <p>
+              A correspondência entre CNAE e item foi montada a partir de uma
+              tabela em PDF e serve como apoio. Confirme o enquadramento e a
+              alíquota na legislação do município antes de emitir nota ou
+              recolher o ISS.
+            </p>
+          </div>
+        </div>
+
+        <script>
+          document.querySelectorAll("#documentacao .code").forEach((bloco) => {
+            const botao = document.createElement("button");
+            botao.type = "button";
+            botao.textContent = "Copiar";
+            botao.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  bloco.querySelector("code").textContent,
+                );
+                botao.textContent = "✓ Copiado!";
+              } catch {
+                botao.textContent = "Não foi possível copiar";
+              }
+              setTimeout(() => {
+                botao.textContent = "Copiar";
+              }, 2000);
+            });
+            bloco.appendChild(botao);
+          });
+        </script>
+      </section>
+
+      <section class="section band" id="sobre">
+        <div class="container about">
+          <div>
+            <h2>Sobre a API</h2>
+            <p class="section-description">
+              A CNAE-ISS API é uma solução desenvolvida pela W3 Software para
+              facilitar a consulta de CNAEs e a verificação de correspondência
+              com a Lista de Serviços de ISS, utilizando dados oficiais e
+              atualizados.
+            </p>
+          </div>
+          <ul>
+            <li>Base CNAE atualizada</li>
+            <li>Lista de Serviços de ISS</li>
+            <li>Dados de CNPJ</li>
+            <li>Infraestrutura Vercel + Rust</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="cta">
+        <div class="container">
+          <p>Consulte seu primeiro CNPJ.</p>
+          <a class="button" href="#testar"
+            >Testar a API <span aria-hidden="true">→</span></a
+          >
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        <div>
+          <strong>CNAE-ISS API</strong>
+          <p>
+            Desenvolvido por W3 Software.<br />Tecnologia que impulsiona seu
+            negócio.
+          </p>
+        </div>
+        <ul>
+          <li><a href="#documentacao">Documentação</a></li>
+          <li><a href="#exemplos">Exemplos</a></li>
+          <li><a href="#sobre">Sobre</a></li>
+        </ul>
+      </div>
+    </footer>
+
+    <script>
+      const API_URL = "https://cnae-iss-api.vercel.app/api/consultar";
+
+      const form = document.getElementById("cnpjForm");
+      const input = document.getElementById("cnpjInput");
+      const button = document.getElementById("consultButton");
+      const errorMessage = document.getElementById("errorMessage");
+      const results = document.getElementById("results");
+      const jsonOutput = document.getElementById("jsonOutput");
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+
+      let lastJson = "";
+
+      function onlyNumbers(value) {
+        return value.replace(/\D/g, "");
+      }
+
+      function formatCnpj(value) {
+        return onlyNumbers(value)
+          .slice(0, 14)
+          .replace(/^(\d{2})(\d)/, "$1.$2")
+          .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+          .replace(/\.(\d{3})(\d)/, ".$1/$2")
+          .replace(/(\d{4})(\d)/, "$1-$2");
+      }
+
+      input.addEventListener("input", () => {
+        input.value = formatCnpj(input.value);
+        input.removeAttribute("aria-invalid");
+      });
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.style.display = "block";
+      }
+
+      function hideError() {
+        errorMessage.style.display = "none";
+        errorMessage.textContent = "";
+        input.removeAttribute("aria-invalid");
+      }
+
+      function formatCnae(cnae) {
+        const value = String(cnae || "").replace(/\D/g, "");
+        if (value.length !== 7) return value || "—";
+        return `${value.slice(0, 2)}.${value.slice(2, 4)}-${value.slice(4, 5)}-${value.slice(5)}`;
+      }
+
+      /* JSON com destaque de sintaxe (texto escapado antes de virar HTML) */
+      function highlightJson(json) {
+        const escaped = json
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+
+        return escaped.replace(
+          /("(\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+          (match) => {
+            let cls = "n";
+            if (match.startsWith('"')) cls = /:$/.test(match) ? "k" : "s";
+            else if (/true|false|null/.test(match)) cls = "b";
+            return `<span class="${cls}">${match}</span>`;
+          },
+        );
+      }
+
+      function setText(id, value) {
+        document.getElementById(id).textContent = value;
+      }
+
+      function renderResults(data) {
+        const empresa = data.empresa || {};
+        const atividade = empresa.atividade_principal || {};
+        const descricao = (empresa.situacao || {}).descricao || "";
+
+        setText("razaoSocial", empresa.razao_social || "Não informado");
+        setText("cnpjResult", formatCnpj(empresa.cnpj || ""));
+        setText("situacao", descricao || "Não informado");
+        /* Ancorado no início para que "Inativa" não seja tratada como ativa */
+        document
+          .getElementById("situacao")
+          .classList.toggle("warn", !/^\s*ativ/i.test(descricao));
+        setText(
+          "atividadePrincipal",
+          `${formatCnae(atividade.codigo)} — ${atividade.descricao || "Não informado"}`,
+        );
+
+        lastJson = JSON.stringify(data, null, 2);
+        jsonOutput.innerHTML = highlightJson(lastJson);
+
+        setText("totalCnaes", (data.cnaes_consultados || []).length);
+        setText(
+          "totalSemCorrespondencia",
+          (data.cnaes_sem_correspondencia || []).length,
+        );
+        setText(
+          "totalItens",
+          data.total_itens_encontrados ??
+            (data.itens_lista_servico || []).length,
+        );
+
+        results.hidden = false;
+        results.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        hideError();
+
+        const cnpj = onlyNumbers(input.value);
+
+        if (cnpj.length !== 14) {
+          input.setAttribute("aria-invalid", "true");
+          showError("Informe um CNPJ válido com 14 dígitos.");
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Consultando...";
+        results.hidden = true;
+
+        try {
+          const response = await fetch(
+            `${API_URL}?cnpj=${encodeURIComponent(cnpj)}`,
+            {
+              method: "GET",
+              headers: { Accept: "application/json" },
+            },
+          );
+
+          const data = await response.json();
+
+          if (!response.ok || data.status === "error") {
+            throw new Error(
+              data.message ||
+                data.error ||
+                "Não foi possível consultar o CNPJ.",
+            );
+          }
+
+          renderResults(data);
+        } catch (error) {
+          showError(
+            error.message || "Erro ao conectar com a API. Tente novamente.",
+          );
+        } finally {
+          button.disabled = false;
+          button.innerHTML = 'Consultar <span aria-hidden="true">→</span>';
+        }
+      });
+
+      document
+        .getElementById("copyJson")
+        .addEventListener("click", async (event) => {
+          if (!lastJson) return;
+          const copyButton = event.currentTarget;
+
+          try {
+            await navigator.clipboard.writeText(lastJson);
+            copyButton.textContent = "✓ Copiado!";
+            setTimeout(() => {
+              copyButton.textContent = "Copiar JSON";
+            }, 2000);
+          } catch {
+            showError("Não foi possível copiar o JSON.");
+          }
+        });
+
+      const menu = document.getElementById("menu");
+      const menuButton = document.getElementById("menuButton");
+
+      function setMenu(open) {
+        menu.classList.toggle("open", open);
+        menuButton.setAttribute("aria-expanded", String(open));
+      }
+
+      menuButton.addEventListener("click", () =>
+        setMenu(!menu.classList.contains("open")),
+      );
+      menu.addEventListener("click", (event) => {
+        if (event.target.closest("a")) setMenu(false);
+      });
+    </script>
+  </body>
+</html>
