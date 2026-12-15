@@ -1,9 +1,10 @@
 use reqwest::header::HeaderMap;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashSet;
-use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
+use vercel_runtime::{Error, Request, Response, ResponseBody, run, service_fn};
 
 const BASE_CNAE_JSON: &str = include_str!("../data/cnae_servicos.json");
+const BASE_IBS_CBS_JSON: &str = include_str!("../data/ibs_cbs_correlacao.json");
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -37,11 +38,11 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
         .collect::<String>()
         .to_uppercase();
 
-    if cnpj.len() != 14 {
+    if cnpj.len() != 14 || !cnpj.chars().all(|c| c.is_ascii_digit()) {
         return json_response(
             json!({
                 "status": "error",
-                "message": "Informe um CNPJ com 14 caracteres."
+                "message": "Informe um CNPJ com 14 caracteres numéricos."
             }),
             400,
         );
@@ -95,7 +96,7 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
         );
     }
 
-    // 6. Ler a base CNAE x Item da Lista de Serviços
+    // 6. Carregar a base CNAE x Item da Lista de Serviços
     let base_cnae: Value = serde_json::from_str(BASE_CNAE_JSON)?;
 
     let itens_lista = base_cnae
@@ -103,10 +104,18 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
         .and_then(Value::as_array)
         .ok_or("Campo itens_lista_servico não encontrado no JSON")?;
 
-    // 7. Extrair CNAEs da empresa
+    // 7. Carregar a base IBS/CBS x Item LC 116
+    let base_ibs_cbs: Value = serde_json::from_str(BASE_IBS_CBS_JSON)?;
+
+    let itens_lc116_ibs_cbs = base_ibs_cbs
+        .get("itens_lc116")
+        .and_then(Value::as_array)
+        .ok_or("Campo itens_lc116 não encontrado no JSON IBS/CBS")?;
+
+    // 8. Extrair CNAEs da empresa
     let cnaes_empresa = extrair_cnaes(&dados_cnpj);
 
-    // 8. Cruzar CNAEs com os itens da Lista de Serviços
+    // 9. Cruzar CNAEs com os itens da Lista de Serviços
     let mut itens_encontrados = Vec::new();
     let mut cnaes_encontrados = HashSet::new();
 
@@ -135,25 +144,43 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
             }
         }
 
-        if !correspondencias.is_empty() {
-            itens_encontrados.push(json!({
-                "item": item.get("item"),
-                "descricao": item.get("descricao"),
-                "aliquota_iss": item.get("aliquota_iss"),
-                "marcacoes_x_no_pdf": item.get("marcacoes_x_no_pdf"),
-                "cnaes_correspondentes": correspondencias
-            }));
+        if correspondencias.is_empty() {
+            continue;
         }
+
+        // 10. Identificar o item LC 116 para cruzar com IBS/CBS
+        let item_lc116 = item
+            .get("item")
+            .and_then(valor_para_string)
+            .map(|s| normalizar_item_lc116(&s));
+
+        let correlacoes_ibs_cbs = match item_lc116.as_deref() {
+            Some(codigo_item) => buscar_correlacoes_ibs_cbs(itens_lc116_ibs_cbs, codigo_item),
+            None => Vec::new(),
+        };
+
+        // 11. Retornar item com CNAE + IBS/CBS
+        itens_encontrados.push(json!({
+            "item": item.get("item"),
+            "descricao": item.get("descricao"),
+            "aliquota_iss": item.get("aliquota_iss"),
+            "marcacoes_x_no_pdf": item.get("marcacoes_x_no_pdf"),
+            "cnaes_correspondentes": correspondencias,
+            "ibs_cbs": {
+                "total_correlacoes": correlacoes_ibs_cbs.len(),
+                "correlacoes": correlacoes_ibs_cbs
+            }
+        }));
     }
 
-    // 9. Identificar CNAEs sem correspondência
+    // 12. Identificar CNAEs sem correspondência
     let cnaes_sem_correspondencia: Vec<String> = cnaes_empresa
         .iter()
         .filter(|cnae| !cnaes_encontrados.contains(*cnae))
         .cloned()
         .collect();
 
-    // 10. Retornar resultado
+    // 13. Retornar resultado
     json_response(
         json!({
             "status": "success",
@@ -165,6 +192,73 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
         }),
         200,
     )
+}
+
+// Retorna todas as correlações IBS/CBS de um item LC 116
+fn buscar_correlacoes_ibs_cbs(itens_lc116: &[Value], item_procurado: &str) -> Vec<Value> {
+    let mut correlacoes = Vec::new();
+
+    for item_lc116 in itens_lc116 {
+        let codigo_item = item_lc116
+            .get("item_lc116")
+            .and_then(Value::as_str)
+            .map(normalizar_item_lc116);
+
+        let codigo_item = match codigo_item {
+            Some(codigo) => codigo,
+            None => continue,
+        };
+
+        if codigo_item != item_procurado {
+            continue;
+        }
+
+        let descricao_item = item_lc116.get("descricao");
+
+        let nbs_lista = match item_lc116.get("nbs").and_then(Value::as_array) {
+            Some(lista) => lista,
+            None => continue,
+        };
+
+        for nbs_item in nbs_lista {
+            let indop_lista = nbs_item
+                .get("indop")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+
+            let cclasstrib_lista = nbs_item
+                .get("cclasstrib")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+
+            correlacoes.push(json!({
+                "item_lc116": item_lc116.get("item_lc116"),
+                "descricao_item_lc116": descricao_item,
+                "nbs": nbs_item.get("nbs"),
+                "nbs_digitos": nbs_item.get("nbs_digitos"),
+                "descricao_nbs": nbs_item.get("descricao_nbs"),
+                "cod_ativ_sn": nbs_item.get("cod_ativ_sn"),
+                "descricao_ativ_sn": nbs_item.get("descricao_ativ_sn"),
+                "indop": indop_lista,
+                "cclasstrib": cclasstrib_lista
+            }));
+        }
+    }
+
+    correlacoes
+}
+
+// Normaliza item LC 116: "01.01", "0101" e "1.01" -> "0101"
+fn normalizar_item_lc116(item: &str) -> String {
+    let digitos: String = item.chars().filter(|c| c.is_ascii_digit()).collect();
+
+    if digitos.len() == 3 {
+        format!("0{digitos}")
+    } else {
+        digitos
+    }
 }
 
 // Retorna JSON com cabeçalhos CORS
@@ -241,7 +335,5 @@ fn valor_para_string(valor: &Value) -> Option<String> {
 }
 
 fn normalizar_cnae(cnae: String) -> String {
-    cnae.chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect()
+    cnae.chars().filter(|c| c.is_ascii_digit()).collect()
 }

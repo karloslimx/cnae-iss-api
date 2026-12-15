@@ -8,7 +8,7 @@
     <title>CNAE-ISS API</title>
     <meta
       name="description"
-      content="API pública para consulta de CNPJ, CNAEs e correspondência com a Lista de Serviços de ISS."
+      content="API pública para consulta de CNPJ, CNAEs, itens da Lista de Serviços de ISS e correlações NBS, IBS e CBS."
     />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -434,7 +434,7 @@
       }
       .metrics {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         border-top: 1px solid var(--hairline-strong);
       }
       .metric {
@@ -702,6 +702,16 @@
         .company-panel {
           padding: 24px 16px;
         }
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 16px;
+        }
+        .metric-value {
+          font-size: 32px;
+        }
+        .metric + .metric {
+          padding-left: 12px;
+        }
         .cta p {
           font-size: 24px;
         }
@@ -754,13 +764,13 @@
             <p class="eyebrow">API pública e gratuita</p>
             <h1>CNAE + ISS API</h1>
             <p class="hero-subtitle">
-              Consulta inteligente de CNPJ com cruzamento de CNAEs e Lista de
-              Serviços de ISS.
+              Consulta de CNPJ com cruzamento de CNAEs, Lista de Serviços de ISS
+              e correlações NBS, IBS e CBS.
             </p>
             <p class="hero-description">
-              Obtenha informações completas da empresa e verifique a
-              correspondência com os códigos CNAE e os itens da lista de
-              serviços do ISS, de forma rápida, precisa e confiável.
+              Obtenha os dados cadastrais da empresa, relacione seus CNAEs aos
+              itens da Lista de Serviços do ISS e consulte as correlações de
+              NBS, INDOP e cClassTrib utilizadas na referência IBS/CBS.
             </p>
             <div class="hero-actions">
               <a class="button" href="#testar"
@@ -787,7 +797,7 @@
               <code>cnaes_sem_correspondencia</code><span>Lista</span>
             </div>
             <div class="response-row">
-              <code>itens_lista_servico</code><span>ISS</span>
+              <code>itens_lista_servico</code><span>ISS + IBS/CBS</span>
             </div>
           </div>
         </div>
@@ -801,7 +811,7 @@
           </li>
           <li>
             <strong>Dados confiáveis</strong
-            ><span>CNAEs e Lista de Serviços de ISS.</span>
+            ><span>CNAEs, ISS e correlações NBS / IBS / CBS.</span>
           </li>
           <li>
             <strong>Fácil de integrar</strong><span>Retorno em JSON.</span>
@@ -815,7 +825,8 @@
             <p class="eyebrow">Testar a API</p>
             <h2>Digite um CNPJ</h2>
             <p class="section-description">
-              Digite um CNPJ para consultar as informações.
+              Digite um CNPJ para consultar dados cadastrais, CNAEs, itens ISS e
+              correlações IBS/CBS.
             </p>
           </div>
 
@@ -878,8 +889,12 @@
                     </div>
                   </div>
                   <div class="metric">
-                    <div class="metric-label">Itens da Lista ISS</div>
+                    <div class="metric-label">Itens ISS / LC 116</div>
                     <div class="metric-value" id="totalItens">0</div>
+                  </div>
+                  <div class="metric">
+                    <div class="metric-label">Correlações IBS/CBS</div>
+                    <div class="metric-value" id="totalCorrelacoes">0</div>
                   </div>
                 </div>
               </div>
@@ -983,8 +998,9 @@
             <div class="section-head">
               <h2>Documentação</h2>
               <p class="section-description">
-                Envie um CNPJ e receba os dados da empresa, os CNAEs dela e os
-                itens correspondentes da Lista de Serviços de ISS.
+                Envie um CNPJ e receba os dados da empresa, CNAEs
+                correspondentes aos itens da Lista de Serviços de ISS e as
+                correlações NBS, INDOP e cClassTrib da base IBS/CBS.
               </p>
             </div>
 
@@ -1037,7 +1053,13 @@ if (!resposta.ok) {
 }
 
 for (const item of dados.itens_lista_servico) {
-  console.log(item.item, item.descricao, item.aliquota_iss);
+  console.log("ISS:", item.item, item.descricao, item.aliquota_iss);
+
+  for (const correlacao of item.ibs_cbs.correlacoes) {
+    console.log("NBS:", correlacao.nbs);
+    console.log("INDOP:", correlacao.indop);
+    console.log("cClassTrib:", correlacao.cclasstrib);
+  }
 }</code></pre>
             </div>
 
@@ -1052,8 +1074,13 @@ resposta = requests.get(
 )
 resposta.raise_for_status()
 
-for item in resposta.json()["itens_lista_servico"]:
-    print(item["item"], item["descricao"], item["aliquota_iss"])</code></pre>
+dados = resposta.json()
+for item in dados["itens_lista_servico"]:
+    print("ISS:", item["item"], item["descricao"], item["aliquota_iss"])
+    for correlacao in item["ibs_cbs"]["correlacoes"]:
+        print("NBS:", correlacao["nbs"])
+        print("INDOP:", correlacao["indop"])
+        print("cClassTrib:", correlacao["cclasstrib"])</code></pre>
             </div>
 
             <h3>Resposta de sucesso (200)</h3>
@@ -1083,7 +1110,33 @@ for item in resposta.json()["itens_lista_servico"]:
           "cnae_formatado": "01.61-0-99",
           "atividade": "Atividades de apoio à agricultura não especificadas anteriormente"
         }
-      ]
+      ],
+      "ibs_cbs": {
+        "total_correlacoes": 1,
+        "correlacoes": [
+          {
+            "item_lc116": "00.00",
+            "descricao_item_lc116": "Locação de bens móveis.",
+            "nbs": "1.0000.00.00",
+            "nbs_digitos": "100000000",
+            "descricao_nbs": "Descrição ilustrativa de serviço",
+            "cod_ativ_sn": 9,
+            "descricao_ativ_sn": "Atividade ilustrativa do Simples Nacional",
+            "indop": [
+              {
+                "indop": "100301",
+                "local_incidencia_ibs": "Domicílio principal do adquirente"
+              }
+            ],
+            "cclasstrib": [
+              {
+                "cclasstrib": "000001",
+                "nome": "Situações tributadas integralmente pelo IBS e CBS."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "cnaes_sem_correspondencia": ["6462000"]
@@ -1139,7 +1192,9 @@ for item in resposta.json()["itens_lista_servico"]:
                   <td>lista</td>
                   <td>
                     Itens da Lista de Serviços ligados aos CNAEs da empresa. Um
-                    CNAE pode aparecer em mais de um item.
+                    CNAE pode aparecer em mais de um item. Cada item também
+                    inclui <code>ibs_cbs</code>, com correlações pelo código LC
+                    116.
                   </td>
                 </tr>
                 <tr>
@@ -1189,6 +1244,23 @@ for item in resposta.json()["itens_lista_servico"]:
                     <code>cnae_formatado</code> e <code>atividade</code>.
                   </td>
                 </tr>
+                <tr>
+                  <td><code>ibs_cbs</code></td>
+                  <td>
+                    Objeto com <code>total_correlacoes</code> e lista
+                    <code>correlacoes</code> associada ao item LC 116.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>ibs_cbs.correlacoes[]</code></td>
+                  <td>
+                    Registros NBS contendo <code>nbs</code>,
+                    <code>descricao_nbs</code>, <code>cod_ativ_sn</code>,
+                    <code>indop[]</code> (código e local de incidência do IBS) e
+                    <code>cclasstrib[]</code> (código e nome da classificação
+                    tributária).
+                  </td>
+                </tr>
               </table>
             </div>
 
@@ -1228,10 +1300,12 @@ for item in resposta.json()["itens_lista_servico"]:
 
             <h3>Aviso</h3>
             <p>
-              A correspondência entre CNAE e item foi montada a partir de uma
-              tabela em PDF e serve como apoio. Confirme o enquadramento e a
-              alíquota na legislação do município antes de emitir nota ou
-              recolher o ISS.
+              As correlações CNAE x item da Lista de Serviços e item LC 116 x
+              NBS/INDOP/cClassTrib são referências para apoio à análise. A
+              correlação não determina, isoladamente, o enquadramento tributário
+              da operação. Confirme a descrição efetiva do serviço, as condições
+              da operação e a legislação aplicável antes de emitir documentos
+              fiscais ou recolher tributos.
             </p>
           </div>
         </div>
@@ -1408,6 +1482,11 @@ for item in resposta.json()["itens_lista_servico"]:
           data.total_itens_encontrados ??
             (data.itens_lista_servico || []).length,
         );
+        const totalCorrelacoes = (data.itens_lista_servico || []).reduce(
+          (total, item) => total + (item.ibs_cbs?.total_correlacoes || 0),
+          0,
+        );
+        setText("totalCorrelacoes", totalCorrelacoes);
 
         results.hidden = false;
         results.scrollIntoView({
